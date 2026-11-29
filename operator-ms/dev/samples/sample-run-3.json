@@ -1,0 +1,205 @@
+{
+  "meta": {
+    "finishedAt": "2026-10-19T14:00:00.000Z",
+    "status": "passed",
+    "environment": "local (dev)",
+    "hostPage": "http://localhost:3000",
+    "cluster": "https://k8-dev.example.invalid",
+    "tla": "DEMO",
+    "durationMs": 107300,
+    "mode": "mock",
+    "branch": "feature/PSDK-917-build-genai-playwright-based-e2e-test-suite",
+    "commit": "sample3000000000000000000000000000000000",
+    "buildNumber": "103",
+    "buildLink": "https://drone.example.invalid/web-sdk/103"
+  },
+  "totals": {
+    "total": 16,
+    "passed": 16,
+    "failed": 0,
+    "skipped": 0,
+    "flaky": 1
+  },
+  "areas": [
+    {
+      "area": "tokenization.card.fields",
+      "total": 5,
+      "passed": 5,
+      "failed": 0
+    },
+    {
+      "area": "tokenization.card.save",
+      "total": 3,
+      "passed": 3,
+      "failed": 0
+    },
+    {
+      "area": "tokenization.ach.fields",
+      "total": 3,
+      "passed": 3,
+      "failed": 0
+    },
+    {
+      "area": "tokenization.events",
+      "total": 2,
+      "passed": 2,
+      "failed": 0
+    },
+    {
+      "area": "list-wallets.base",
+      "total": 3,
+      "passed": 3,
+      "failed": 0
+    }
+  ],
+  "failures": [],
+  "flaky": [
+    "tokenization.card.save › save returns token"
+  ],
+  "tests": [
+    {
+      "title": "tokenization.card.fields › card number accepts valid PAN",
+      "area": "tokenization.card.fields",
+      "file": "test/e2e/specs/tokenization.card.fields.spec.ts",
+      "line": 10,
+      "status": "passed",
+      "durationMs": 800,
+      "retries": 0
+    },
+    {
+      "title": "tokenization.card.fields › expiry rejects past date",
+      "area": "tokenization.card.fields",
+      "file": "test/e2e/specs/tokenization.card.fields.spec.ts",
+      "line": 17,
+      "status": "passed",
+      "durationMs": 1173,
+      "retries": 0
+    },
+    {
+      "title": "tokenization.card.fields › cvv shows error when empty",
+      "area": "tokenization.card.fields",
+      "file": "test/e2e/specs/tokenization.card.fields.spec.ts",
+      "line": 24,
+      "status": "passed",
+      "durationMs": 1546,
+      "retries": 0
+    },
+    {
+      "title": "tokenization.card.fields › zip code is optional",
+      "area": "tokenization.card.fields",
+      "file": "test/e2e/specs/tokenization.card.fields.spec.ts",
+      "line": 31,
+      "status": "passed",
+      "durationMs": 1919,
+      "retries": 0
+    },
+    {
+      "title": "tokenization.card.fields › email is optional",
+      "area": "tokenization.card.fields",
+      "file": "test/e2e/specs/tokenization.card.fields.spec.ts",
+      "line": 38,
+      "status": "passed",
+      "durationMs": 2292,
+      "retries": 0
+    },
+    {
+      "title": "tokenization.card.save › save returns token",
+      "area": "tokenization.card.save",
+      "file": "test/e2e/specs/tokenization.card.save.spec.ts",
+      "line": 45,
+      "status": "flaky",
+      "durationMs": 2665,
+      "retries": 1
+    },
+    {
+      "title": "tokenization.card.save › save shows field errors when empty",
+      "area": "tokenization.card.save",
+      "file": "test/e2e/specs/tokenization.card.save.spec.ts",
+      "line": 52,
+      "status": "passed",
+      "durationMs": 3038,
+      "retries": 0
+    },
+    {
+      "title": "tokenization.card.save › save blocks duplicate card",
+      "area": "tokenization.card.save",
+      "file": "test/e2e/specs/tokenization.card.save.spec.ts",
+      "line": 59,
+      "status": "passed",
+      "durationMs": 3411,
+      "retries": 0
+    },
+    {
+      "title": "tokenization.ach.fields › routing number validates checksum",
+      "area": "tokenization.ach.fields",
+      "file": "test/e2e/specs/tokenization.ach.fields.spec.ts",
+      "line": 66,
+      "status": "passed",
+      "durationMs": 3784,
+      "retries": 0
+    },
+    {
+      "title": "tokenization.ach.fields › account type defaults to checking",
+      "area": "tokenization.ach.fields",
+      "file": "test/e2e/specs/tokenization.ach.fields.spec.ts",
+      "line": 73,
+      "status": "passed",
+      "durationMs": 4157,
+      "retries": 0
+    },
+    {
+      "title": "tokenization.ach.fields › authorize checkbox required",
+      "area": "tokenization.ach.fields",
+      "file": "test/e2e/specs/tokenization.ach.fields.spec.ts",
+      "line": 80,
+      "status": "passed",
+      "durationMs": 4530,
+      "retries": 0
+    },
+    {
+      "title": "tokenization.events › emits FORM_STATE on change",
+      "area": "tokenization.events",
+      "file": "test/e2e/specs/tokenization.events.spec.ts",
+      "line": 87,
+      "status": "passed",
+      "durationMs": 4903,
+      "retries": 0
+    },
+    {
+      "title": "tokenization.events › emits PAYMENT_METHOD_CHANGED",
+      "area": "tokenization.events",
+      "file": "test/e2e/specs/tokenization.events.spec.ts",
+      "line": 94,
+      "status": "passed",
+      "durationMs": 1076,
+      "retries": 0
+    },
+    {
+      "title": "list-wallets.base › renders wallet list",
+      "area": "list-wallets.base",
+      "file": "test/e2e/specs/list-wallets.base.spec.ts",
+      "line": 101,
+      "status": "passed",
+      "durationMs": 1449,
+      "retries": 0
+    },
+    {
+      "title": "list-wallets.base › empty state shown",
+      "area": "list-wallets.base",
+      "file": "test/e2e/specs/list-wallets.base.spec.ts",
+      "line": 108,
+      "status": "passed",
+      "durationMs": 1822,
+      "retries": 0
+    },
+    {
+      "title": "list-wallets.base › delete wallet asks for confirmation",
+      "area": "list-wallets.base",
+      "file": "test/e2e/specs/list-wallets.base.spec.ts",
+      "line": 115,
+      "status": "passed",
+      "durationMs": 2195,
+      "retries": 0
+    }
+  ]
+}

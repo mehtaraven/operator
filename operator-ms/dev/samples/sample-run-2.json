@@ -1,0 +1,319 @@
+{
+  "meta": {
+    "finishedAt": "2026-10-17T14:00:00.000Z",
+    "status": "failed",
+    "environment": "local (dev)",
+    "hostPage": "http://localhost:3000",
+    "cluster": "https://k8-dev.example.invalid",
+    "tla": "DEMO",
+    "durationMs": 103200,
+    "mode": "mock",
+    "branch": "dev",
+    "commit": "sample2000000000000000000000000000000000",
+    "buildNumber": "102",
+    "buildLink": "https://drone.example.invalid/web-sdk/102"
+  },
+  "totals": {
+    "total": 16,
+    "passed": 13,
+    "failed": 3,
+    "skipped": 0,
+    "flaky": 1
+  },
+  "areas": [
+    {
+      "area": "tokenization.card.fields",
+      "total": 5,
+      "passed": 4,
+      "failed": 1
+    },
+    {
+      "area": "tokenization.card.save",
+      "total": 3,
+      "passed": 1,
+      "failed": 2
+    },
+    {
+      "area": "tokenization.ach.fields",
+      "total": 3,
+      "passed": 3,
+      "failed": 0
+    },
+    {
+      "area": "tokenization.events",
+      "total": 2,
+      "passed": 2,
+      "failed": 0
+    },
+    {
+      "area": "list-wallets.base",
+      "total": 3,
+      "passed": 3,
+      "failed": 0
+    }
+  ],
+  "failures": [
+    {
+      "title": "tokenization.card.fields › expiry rejects past date",
+      "file": "test/e2e/specs/tokenization.card.fields.spec.ts",
+      "line": 17,
+      "reason": "Error: expect(received).toBe(expected)\n\nExpected: \"Invalid expiry\"\nReceived: \"\"",
+      "retries": 2,
+      "category": "regression",
+      "cause": "Error: expect(received).toBe(expected)",
+      "errorLocation": {
+        "file": "test/e2e/specs/tokenization.card.fields.spec.ts",
+        "line": 41,
+        "column": 38
+      },
+      "snippet": "  39 |   await page.locator('#expiry').fill('01/20');\n  40 |   await page.getByRole('button', { name: 'Save' }).click();\n> 41 |   expect(await fieldError(page, 'expiry')).toBe('Invalid expiry');\n       |                                           ^\n  42 | });",
+      "stack": "    at test/e2e/specs/tokenization.card.fields.spec.ts:41:38\n    at runTest (node_modules/@playwright/test/lib/worker/workerMain.js:412:9)",
+      "expected": "\"Invalid expiry\"",
+      "received": "\"\"",
+      "failedStep": "expect.toBe",
+      "attempts": [
+        {
+          "attempt": 0,
+          "status": "failed",
+          "durationMs": 2100,
+          "error": "Error: expect(received).toBe(expected)"
+        },
+        {
+          "attempt": 1,
+          "status": "failed",
+          "durationMs": 2190,
+          "error": "Error: expect(received).toBe(expected)"
+        },
+        {
+          "attempt": 2,
+          "status": "failed",
+          "durationMs": 2280,
+          "error": "Error: expect(received).toBe(expected)"
+        }
+      ]
+    },
+    {
+      "title": "tokenization.card.save › save returns token",
+      "file": "test/e2e/specs/tokenization.card.save.spec.ts",
+      "line": 45,
+      "reason": "TimeoutError: locator.waitFor: Timeout 30000ms exceeded.\nCall log:\n  - waiting for locator('#card-number') to be visible",
+      "retries": 2,
+      "category": "environment",
+      "cause": "TimeoutError: locator.waitFor: Timeout Nms exceeded. · waiting for locator('#card-number') to be visible",
+      "errorLocation": {
+        "file": "test/e2e/utils/setupPixel.ts",
+        "line": 58,
+        "column": 21
+      },
+      "snippet": "  56 |   await page.goto(hostPage);\n  57 |   const frame = page.frameLocator('iframe[name=\"card\"]');\n> 58 |   await frame.locator('#card-number').waitFor({ state: 'visible' });\n     |                                      ^\n  59 | }",
+      "stack": "    at mountPixel (test/e2e/utils/setupPixel.ts:58:21)\n    at test/e2e/specs/tokenization.card.save.spec.ts:45:9",
+      "failedStep": "locator.waitFor",
+      "attempts": [
+        {
+          "attempt": 0,
+          "status": "timedOut",
+          "durationMs": 30000,
+          "error": "TimeoutError: locator.waitFor: Timeout 30000ms exceeded."
+        },
+        {
+          "attempt": 1,
+          "status": "timedOut",
+          "durationMs": 30000,
+          "error": "TimeoutError: locator.waitFor: Timeout 30000ms exceeded."
+        },
+        {
+          "attempt": 2,
+          "status": "timedOut",
+          "durationMs": 30000,
+          "error": "TimeoutError: locator.waitFor: Timeout 30000ms exceeded."
+        }
+      ]
+    },
+    {
+      "title": "tokenization.card.save › save blocks duplicate card",
+      "file": "test/e2e/specs/tokenization.card.save.spec.ts",
+      "line": 59,
+      "reason": "TimeoutError: locator.waitFor: Timeout 30000ms exceeded.\nCall log:\n  - waiting for locator('#card-number') to be visible",
+      "retries": 2,
+      "category": "environment",
+      "cause": "TimeoutError: locator.waitFor: Timeout Nms exceeded. · waiting for locator('#card-number') to be visible",
+      "errorLocation": {
+        "file": "test/e2e/utils/setupPixel.ts",
+        "line": 58,
+        "column": 21
+      },
+      "snippet": "  56 |   await page.goto(hostPage);\n  57 |   const frame = page.frameLocator('iframe[name=\"card\"]');\n> 58 |   await frame.locator('#card-number').waitFor({ state: 'visible' });\n     |                                      ^\n  59 | }",
+      "stack": "    at mountPixel (test/e2e/utils/setupPixel.ts:58:21)\n    at test/e2e/specs/tokenization.card.save.spec.ts:47:9",
+      "failedStep": "locator.waitFor",
+      "attempts": [
+        {
+          "attempt": 0,
+          "status": "timedOut",
+          "durationMs": 30000,
+          "error": "TimeoutError: locator.waitFor: Timeout 30000ms exceeded."
+        },
+        {
+          "attempt": 1,
+          "status": "timedOut",
+          "durationMs": 30000,
+          "error": "TimeoutError: locator.waitFor: Timeout 30000ms exceeded."
+        },
+        {
+          "attempt": 2,
+          "status": "timedOut",
+          "durationMs": 30000,
+          "error": "TimeoutError: locator.waitFor: Timeout 30000ms exceeded."
+        }
+      ]
+    }
+  ],
+  "flaky": [
+    "list-wallets.base › empty state shown"
+  ],
+  "tests": [
+    {
+      "title": "tokenization.card.fields › card number accepts valid PAN",
+      "area": "tokenization.card.fields",
+      "file": "test/e2e/specs/tokenization.card.fields.spec.ts",
+      "line": 10,
+      "status": "passed",
+      "durationMs": 800,
+      "retries": 0
+    },
+    {
+      "title": "tokenization.card.fields › expiry rejects past date",
+      "area": "tokenization.card.fields",
+      "file": "test/e2e/specs/tokenization.card.fields.spec.ts",
+      "line": 17,
+      "status": "failed",
+      "durationMs": 1173,
+      "retries": 2
+    },
+    {
+      "title": "tokenization.card.fields › cvv shows error when empty",
+      "area": "tokenization.card.fields",
+      "file": "test/e2e/specs/tokenization.card.fields.spec.ts",
+      "line": 24,
+      "status": "passed",
+      "durationMs": 1546,
+      "retries": 0
+    },
+    {
+      "title": "tokenization.card.fields › zip code is optional",
+      "area": "tokenization.card.fields",
+      "file": "test/e2e/specs/tokenization.card.fields.spec.ts",
+      "line": 31,
+      "status": "passed",
+      "durationMs": 1919,
+      "retries": 0
+    },
+    {
+      "title": "tokenization.card.fields › email is optional",
+      "area": "tokenization.card.fields",
+      "file": "test/e2e/specs/tokenization.card.fields.spec.ts",
+      "line": 38,
+      "status": "passed",
+      "durationMs": 2292,
+      "retries": 0
+    },
+    {
+      "title": "tokenization.card.save › save returns token",
+      "area": "tokenization.card.save",
+      "file": "test/e2e/specs/tokenization.card.save.spec.ts",
+      "line": 45,
+      "status": "failed",
+      "durationMs": 2665,
+      "retries": 2
+    },
+    {
+      "title": "tokenization.card.save › save shows field errors when empty",
+      "area": "tokenization.card.save",
+      "file": "test/e2e/specs/tokenization.card.save.spec.ts",
+      "line": 52,
+      "status": "passed",
+      "durationMs": 3038,
+      "retries": 0
+    },
+    {
+      "title": "tokenization.card.save › save blocks duplicate card",
+      "area": "tokenization.card.save",
+      "file": "test/e2e/specs/tokenization.card.save.spec.ts",
+      "line": 59,
+      "status": "failed",
+      "durationMs": 3411,
+      "retries": 2
+    },
+    {
+      "title": "tokenization.ach.fields › routing number validates checksum",
+      "area": "tokenization.ach.fields",
+      "file": "test/e2e/specs/tokenization.ach.fields.spec.ts",
+      "line": 66,
+      "status": "passed",
+      "durationMs": 3784,
+      "retries": 0
+    },
+    {
+      "title": "tokenization.ach.fields › account type defaults to checking",
+      "area": "tokenization.ach.fields",
+      "file": "test/e2e/specs/tokenization.ach.fields.spec.ts",
+      "line": 73,
+      "status": "passed",
+      "durationMs": 4157,
+      "retries": 0
+    },
+    {
+      "title": "tokenization.ach.fields › authorize checkbox required",
+      "area": "tokenization.ach.fields",
+      "file": "test/e2e/specs/tokenization.ach.fields.spec.ts",
+      "line": 80,
+      "status": "passed",
+      "durationMs": 4530,
+      "retries": 0
+    },
+    {
+      "title": "tokenization.events › emits FORM_STATE on change",
+      "area": "tokenization.events",
+      "file": "test/e2e/specs/tokenization.events.spec.ts",
+      "line": 87,
+      "status": "passed",
+      "durationMs": 4903,
+      "retries": 0
+    },
+    {
+      "title": "tokenization.events › emits PAYMENT_METHOD_CHANGED",
+      "area": "tokenization.events",
+      "file": "test/e2e/specs/tokenization.events.spec.ts",
+      "line": 94,
+      "status": "passed",
+      "durationMs": 1076,
+      "retries": 0
+    },
+    {
+      "title": "list-wallets.base › renders wallet list",
+      "area": "list-wallets.base",
+      "file": "test/e2e/specs/list-wallets.base.spec.ts",
+      "line": 101,
+      "status": "passed",
+      "durationMs": 1449,
+      "retries": 0
+    },
+    {
+      "title": "list-wallets.base › empty state shown",
+      "area": "list-wallets.base",
+      "file": "test/e2e/specs/list-wallets.base.spec.ts",
+      "line": 108,
+      "status": "flaky",
+      "durationMs": 1822,
+      "retries": 1
+    },
+    {
+      "title": "list-wallets.base › delete wallet asks for confirmation",
+      "area": "list-wallets.base",
+      "file": "test/e2e/specs/list-wallets.base.spec.ts",
+      "line": 115,
+      "status": "passed",
+      "durationMs": 2195,
+      "retries": 0
+    }
+  ]
+}
