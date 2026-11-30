@@ -68,7 +68,7 @@ function NotFound() {
     );
 }
 
-export const routes: RouteObject[] = [
+const routes: RouteObject[] = [
     {
         element: <Shell />,
         children: [...features.flatMap((feature) => feature.routes), { path: "*", element: <NotFound /> }],

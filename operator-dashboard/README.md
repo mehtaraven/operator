@@ -1,7 +1,7 @@
 # operator-dashboard
 
 Internal dashboard for the Web SDK team: the e2e test reports Drone uploads after each run. It is a React app, served by developer-portal-ms at
-**`/operator/home/`** to signed-in users on an email allow-list (`allowed-emails.ts` in the operator module; verified `@paymentus.com` emails only), **in SIT only** (the server decides by environment; production returns 404).
+**`/operator/home/`** to signed-in users on an email allow-list (`security/allowed-users.ts` in the operator module; verified `@paymentus.com` emails only), **in SIT only** (the server decides by environment; any other host returns 404).
 There is no link to it in the developer portal: open `/operator/home/` directly (you sign in through the portal first). It looks like the portal (same navy bar, fonts, colors, footer) and shares the portal's
 light/dark preference (`localStorage.theme`).
 
@@ -48,8 +48,8 @@ The browser always calls `/developer-portal/api/operator/*`; the Vite dev server
 |---|---|---|
 | **Quick** (sample data, no login) | `npm run dev:operator` in `services/developer-portal-ms` (port 7575), then here: `DEVELOPER_PORTAL_MS=http://localhost:7575 npm run dev` | http://localhost:4100/operator/home/ |
 | **Real S3 data** | `AWS_PROFILE=<profile> REPORT_SOURCE=s3 npm run dev:operator`, then here: `DEVELOPER_PORTAL_MS=http://localhost:7575 npm run dev` | same |
-| **Through the full service** | `npm run dev` in `services/developer-portal-ms` (port 7373; needs Mongo and Oracle), then here: `npm run dev` (7373 is the default) | same |
-| **As in production** | `npm run build`, copy `build/` to `services/developer-portal-ms/dist/operator/build/`, start the service | http://localhost:7373/operator/home/ |
+| **Through the full service** | `npm run dev` in `services/developer-portal-ms` (port 7373; needs Mongo and Oracle), then here: `npm run dev` (7373 is the default). It reads the real bucket by default; set `ENVIRONMENT` to `"local"` in the operator module's `settings.ts` for sample data | same |
+| **As deployed in SIT** | `npm run build`, copy `build/` to `services/developer-portal-ms/dist/operator/build/`, start the service | http://localhost:7373/operator/home/ |
 
 If report storage cannot be read (for example `AccessDenied`), a red banner at the top of the runs and trends pages says why; it comes from `GET /reports/status`.
 

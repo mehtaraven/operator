@@ -1,8 +1,14 @@
 /**
- * The only way the dashboard talks to a server. Everything goes to the developer-portal-ms gateway
- * (same origin, Auth0 session cookie), which serves the operator API itself. No other origin is ever called.
+ * The only way the dashboard talks to the server.
+ *
+ * All requests go to the developer-portal-ms gateway on the same origin.
+ * This means the browser's Auth0 session cookie is sent automatically with every request —
+ * no token management needed in the frontend.
+ *
+ * API_BASE is the path prefix where operator-ms mounts its routes on the portal server.
+ * Every API hook in features/reports/api.ts calls getJson() with a path relative to this base.
  */
-export const API_BASE = "/developer-portal/api/operator";
+const API_BASE = "/developer-portal/api/operator";
 
 /** Error with the server's `{ error: { code, message } }` envelope, or a synthesized one. */
 export class ApiError extends Error {
@@ -21,9 +27,9 @@ export class ApiError extends Error {
     }
 }
 
-export type QueryParams = Record<string, string | number | undefined>;
+type QueryParams = Record<string, string | number | undefined>;
 
-export function buildUrl(path: string, params: QueryParams = {}): string {
+function buildUrl(path: string, params: QueryParams = {}): string {
     const search = new URLSearchParams();
     for (const [name, value] of Object.entries(params)) {
         if (value !== undefined && value !== "") search.set(name, String(value));

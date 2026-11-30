@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 
-export type Theme = "light" | "dark";
+type Theme = "light" | "dark";
 
 /**
  * The developer portal (Docusaurus) stores its light/dark choice under `localStorage.theme` and sets `data-theme` on <html>.
  * The dashboard is served from the same origin, so using the same key and attribute shares the preference both ways.
  */
-export const THEME_STORAGE_KEY = "theme";
+const THEME_STORAGE_KEY = "theme";
 
 function initialTheme(): Theme {
     const saved = localStorage.getItem(THEME_STORAGE_KEY);

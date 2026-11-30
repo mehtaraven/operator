@@ -1,3 +1,14 @@
+/**
+ * Reads e2e reports from local disk files.
+ *
+ * Used in development instead of S3. The paths can be individual .json files
+ * or directories (every .json file directly inside is included).
+ *
+ * Run keys come from the report's meta fields (meta.branch / meta.buildNumber).
+ * Reports from local runs (no Drone metadata) get branch "local" and their
+ * finish timestamp as the build number.
+ */
+
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import { Logger } from "../shared/logger";
@@ -5,15 +16,9 @@ import { ReportRepository, compareNewestFirst, parseReport } from "./repository"
 import { encodeRunId, isValidBranch } from "./run-id";
 import { RunKey, RunRef, RunReport } from "./types";
 
-/** Branch name for reports produced outside Drone (no `meta.branch`). */
-export const LOCAL_BRANCH = "local";
+/** Branch name used for reports that have no meta.branch (e.g. a local dev run). */
+const LOCAL_BRANCH = "local";
 
-/**
- * Reads report.json files from disk for local development and tests. `paths` are files or directories
- * (every `*.json` directly inside). Run keys come from the report itself (`meta.branch` / `meta.buildNumber`);
- * reports from local runs have neither, so they get branch `local` and their finish time as build number.
- * Only files found under the configured paths can ever be read: lookups go through the index, never a raw path.
- */
 export class LocalReportRepository implements ReportRepository {
     readonly name = "local";
 
@@ -31,9 +36,15 @@ export class LocalReportRepository implements ReportRepository {
         return (await this.buildIndex()).get(encodeRunId(key))?.report;
     }
 
-    /** Local files are always "reachable": no reports yet is an empty list, not an error. */
+    /** Local files are always "reachable" — an empty list just means no runs yet. */
     async ping(): Promise<void> {}
 
+    /**
+     * Builds a map of run ID → { ref, report } by reading all configured files.
+     * Re-reads every time (no caching) because this is dev-only and files change frequently.
+     * Only files found by expanding the configured paths can ever be returned —
+     * there is no way to request an arbitrary file path through this interface.
+     */
     private async buildIndex(): Promise<Map<string, { ref: RunRef; report: RunReport }>> {
         const index = new Map<string, { ref: RunRef; report: RunReport }>();
         for (const file of await this.expand()) {
@@ -50,6 +61,7 @@ export class LocalReportRepository implements ReportRepository {
         return index;
     }
 
+    /** Derives a RunKey from the report's meta fields. Falls back to safe defaults for local runs. */
     private keyOf(report: RunReport): RunKey {
         const branch = report.meta.branch && isValidBranch(report.meta.branch) ? report.meta.branch : LOCAL_BRANCH;
         const build =
@@ -59,6 +71,7 @@ export class LocalReportRepository implements ReportRepository {
         return { branch, build };
     }
 
+    /** Expands each configured path: directories become a sorted list of their .json files. */
     private async expand(): Promise<string[]> {
         const files: string[] = [];
         for (const entry of this.paths) {
@@ -71,7 +84,7 @@ export class LocalReportRepository implements ReportRepository {
                     files.push(entry);
                 }
             } catch {
-                // Not there yet (e.g. the local e2e run has not produced a report). Nothing to list.
+                // Path doesn't exist yet — that's fine, the run hasn't happened yet
             }
         }
         return files;

@@ -1,57 +1,59 @@
-import { CursorPosition } from "./run-id";
+/**
+ * The storage interface that all repository implementations must satisfy.
+ * S3, local files, and any future backend are interchangeable through this interface.
+ */
+
 import { RunKey, RunRef, RunReport } from "./types";
 
-/**
- * Where reports are stored. The service depends only on this, so S3, local files and the caching decorator are
- * interchangeable (and tests need no AWS).
- */
 export interface ReportRepository {
+    /** Short name shown in the /status response (e.g. "s3", "local"). */
     readonly name: string;
-    /**
-     * Every stored run, newest first (`compareNewestFirst`). Reads the listing only, never report bodies.
-     * Read-only because cached listings are shared between requests.
-     */
+    /** Returns every stored run, newest first. Reads the listing only — no report bodies. */
     listRuns(): Promise<readonly RunRef[]>;
-    /**
-     * The report for a run; `undefined` when it does not exist or is unreadable/corrupt (logged by the adapter).
-     * Throws only when storage itself is unavailable.
-     */
+    /** Returns the parsed report for a run, or undefined if missing/unreadable. Throws only if storage is down. */
     getReport(key: RunKey): Promise<RunReport | undefined>;
-    /**
-     * Cheap reachability check that bypasses any cache (one tiny storage request). Resolves when storage can be
-     * listed; throws an `HttpError` whose `reason` says why not (e.g. the S3 error name `AccessDenied`).
-     */
+    /** One cheap storage request to verify credentials and connectivity. Throws an HttpError if unreachable. */
     ping(): Promise<void>;
 }
 
-/** Listing order: newest first, ties broken by id so the order (and cursors) are deterministic. */
-export function compareNewestFirst(a: CursorPosition, b: CursorPosition): number {
+/** Sort comparator: newest first, ties broken by id for a stable, deterministic order. */
+export function compareNewestFirst(a: { storedAt: number; id: string }, b: { storedAt: number; id: string }): number {
     if (a.storedAt !== b.storedAt) return b.storedAt - a.storedAt;
     return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
 }
 
-const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
-const isCount = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value) && value >= 0;
-
 /**
- * Validates the minimum the dashboard needs and defaults optional lists, so one malformed upload cannot break
- * every page. Returns undefined for anything that is not a usable report.
+ * Parses and validates a report.json string.
+ * Returns undefined for bad JSON, missing required fields, invalid date, or negative counts.
+ * One malformed upload cannot break every page because we always call this before using data.
  */
 export function parseReport(text: string): RunReport | undefined {
     let raw: unknown;
-    try {
-        raw = JSON.parse(text);
-    } catch {
-        return undefined;
-    }
-    if (!isObject(raw) || !isObject(raw.meta) || !isObject(raw.totals)) return undefined;
-    const { meta, totals } = raw;
+    try { raw = JSON.parse(text); } catch { return undefined; }
+
+    if (typeof raw !== "object" || raw === null) return undefined;
+    const r = raw as Record<string, unknown>;
+
+    if (typeof r.meta !== "object" || r.meta === null) return undefined;
+    if (typeof r.totals !== "object" || r.totals === null) return undefined;
+
+    const meta = r.meta as Record<string, unknown>;
+    const totals = r.totals as Record<string, unknown>;
+
+    // finishedAt must be a parseable ISO date string
     if (typeof meta.finishedAt !== "string" || Number.isNaN(Date.parse(meta.finishedAt))) return undefined;
-    if (!["total", "passed", "failed", "skipped", "flaky"].every((field) => isCount(totals[field]))) return undefined;
+
+    // All count fields must be non-negative finite numbers
+    for (const field of ["total", "passed", "failed", "skipped", "flaky"]) {
+        const v = totals[field];
+        if (typeof v !== "number" || !Number.isFinite(v) || v < 0) return undefined;
+    }
+
+    // Default optional list fields to empty arrays so callers never need to null-check
     return {
         ...(raw as unknown as RunReport),
-        areas: Array.isArray(raw.areas) ? (raw.areas as RunReport["areas"]) : [],
-        failures: Array.isArray(raw.failures) ? (raw.failures as RunReport["failures"]) : [],
-        flaky: Array.isArray(raw.flaky) ? (raw.flaky as string[]) : [],
+        areas:    Array.isArray(r.areas)    ? (r.areas    as RunReport["areas"])    : [],
+        failures: Array.isArray(r.failures) ? (r.failures as RunReport["failures"]) : [],
+        flaky:    Array.isArray(r.flaky)    ? (r.flaky    as string[])              : [],
     };
 }
