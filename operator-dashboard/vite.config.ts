@@ -1,4 +1,3 @@
-/// <reference types="vitest" />
 import react from "@vitejs/plugin-react";
 import { ProxyOptions, defineConfig } from "vite";
 
@@ -28,9 +27,4 @@ export default defineConfig({
         proxy: { [API_PREFIX]: apiProxy },
     },
     build: { outDir: "build", sourcemap: true },
-    test: {
-        environment: "jsdom",
-        globals: true,
-        setupFiles: ["src/test/setup.ts"],
-    },
 });

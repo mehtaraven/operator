@@ -55,7 +55,7 @@ If report storage cannot be read (for example `AccessDenied`), a red banner at t
 
 ## Scripts
 
-`npm run build` (type check + Vite build to `build/`), `npm test` (Vitest), `npm run typecheck`.
+`npm run build` (type check + Vite build to `build/`), `npm test` (Vitest; there are no test files, and `--passWithNoTests` keeps CI green), `npm run typecheck`.
 
 ## CI
 
