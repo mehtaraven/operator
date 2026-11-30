@@ -15,6 +15,7 @@ import { setupMongoDb, appendMongoDbOptions } from "@pmf/lib-mongo";
 import { appendOracleDbOptions, setupOracleResources } from '@pmf/lib-oracle';
 import { initializeMongoose } from "./data-service";
 import cors from "cors";
+import { OPERATOR_UI_PATH, registerOperator } from "../modules/operator-ms";
 
 const asMain = require.main === module;
 
@@ -180,7 +181,7 @@ function addServiceMiddlewares(appcontainer: Container) {
             ];
             const fromUrl = req.query?.fromUrl || "/home/document/wizard";
             const isSubpath =
-                (typeof fromUrl === "string" && fromUrl.startsWith("/home")) ||
+                (typeof fromUrl === "string" && (fromUrl.startsWith("/home") || fromUrl.startsWith(OPERATOR_UI_PATH))) ||
                 trustedUrls.some((url: string) => url && new RegExp("^" + url).test(fromUrl));
             if (isSubpath) {
                 // CSS tooling token generation
@@ -798,6 +799,19 @@ function addServiceMiddlewares(appcontainer: Container) {
             return restApiMcpStreamProxy(req, res);
         }
         return restApiMcpDefaultProxy(req, res, next);
+    });
+
+    // ----------------------------------------------------------------
+    // Operator dashboard (internal Web SDK team tool, see modules/operator-ms).
+    // Registers itself only in an allowed environment (SIT / localhost, hard-coded in
+    // modules/operator-ms/security/environment.ts); anywhere else it registers nothing and
+    // /operator/* is a plain 404. Needs no options: bucket, region and prefix have defaults.
+    // Login is skipped only when NODE_ENV is "development" (same rule as the portal UI below).
+    // ----------------------------------------------------------------
+    registerOperator(webserver, {
+        auth0BaseUrl: options.auth0BaseUrl,
+        uiBuildPath: options.uiBuildPath || "/app",
+        development: options.NODE_ENV === "development",
     });
 
     const uiBuildPath = options.uiBuildPath || "/app";

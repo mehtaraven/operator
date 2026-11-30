@@ -14,10 +14,8 @@
  *    - The JSON API at OPERATOR_API_PATH (with auth guard)
  *    - The React SPA files at OPERATOR_UI_PATH (with auth guard)
  */
-import express, { Express } from "express";
+import express, { Express, Request, RequestHandler, Response } from "express";
 import path from "path";
-// The only imports from the host service: three small portal-UI helpers (cache headers, "is this a page navigation").
-import { isDocumentRequest, noStore, spaCacheHeaders } from "../../src/portal-ui";
 import { apiGuard, uiGuard } from "./security/access";
 import { OPERATOR_ALLOWED_EMAILS, parseAllowedEmails } from "./security/allowed-users";
 import { OPERATOR_API_PATH, createApiRouter } from "./api";
@@ -28,6 +26,28 @@ import { Logger, createLogger } from "./shared/logger";
 
 /** Dashboard pages and files (the built React app). */
 export const OPERATOR_UI_PATH = "/operator/home";
+
+// Three small helpers for serving the dashboard files. They live here so this module needs nothing from the host service.
+
+/** True when the browser is navigating to a page (browsers send `Sec-Fetch-Dest` themselves), false for script, style and fetch requests. */
+const isDocumentRequest = (req: Request): boolean => req.get("Sec-Fetch-Dest") === "document";
+
+/** The HTML shell must never be cached: after a deploy a stale index.html points at JS file names that no longer exist. */
+const noStore: RequestHandler = (_req, res, next) => {
+    res.setHeader("Cache-Control", "no-store");
+    next();
+};
+
+/** Cache headers per file: HTML never cached, files under /assets/ (content-hashed by the build) for a year, anything else for an hour. */
+const spaCacheHeaders = (res: Response, filePath: string): void => {
+    if (filePath.endsWith(".html")) {
+        res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
+    } else if (/[\\/]assets[\\/]/.test(filePath)) {
+        res.setHeader("Cache-Control", "private, max-age=31536000, immutable");
+    } else {
+        res.setHeader("Cache-Control", "private, max-age=3600");
+    }
+};
 
 export interface OperatorHostOptions extends OperatorSettingsInput {
     /** The service's own public base URL (`--auth0-base-url`); decides whether this environment is allowed. */

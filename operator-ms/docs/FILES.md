@@ -102,6 +102,8 @@ When something breaks or you need to change something, this is the place to look
 | `CONFIG.md` | Every configuration option, hardcoded value, validation rule, and how to override for local dev. |
 | `SECURITY-AND-ENDPOINTS.md` | The UI URL, all 3 security layers, how Auth0 is shared, what `uiGuard` does, what the portal-ui import does. |
 | `UI-GUARD.md` | Deep dive into `uiGuard` — what it is, why it is needed, the 4 scenarios it handles, the full decision tree. |
+| `FAQ.md` | 26 questions people are likely to ask about operator-ms, with answers (access, S3, limits, troubleshooting, known weak spots). |
+| `SIT-FLOW.md` | What starts and how it flows in SIT, file by file: build, portal start-up, opening the page, and one API request end to end. |
 | `CODE-FLOW.md` | **Start here.** The complete code flow: startup, a UI request, an API request, every file and function, mermaid diagrams, and things worth knowing. |
 
 ---

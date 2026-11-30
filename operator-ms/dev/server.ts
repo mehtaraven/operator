@@ -1,4 +1,4 @@
-/* istanbul ignore file */
+/* ignore file */
 import express from "express";
 import { OPERATOR_API_PATH, createApiRouter } from "../api";
 import { OperatorSettings, resolveSettings } from "../settings";

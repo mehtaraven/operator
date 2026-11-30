@@ -51,9 +51,16 @@ const ENVIRONMENT: "SIT" | "local" = "SIT";
 
 ## How the host touches it
 
-From the earlier version of this file (it describes host code that is not in this folder, so check it there): `src/index.ts` calls `registerOperator(...)` once (before the portal's catch-all) and defines the optional `--operator-report-*` options;
-`tsconfig.json` compiles `modules/`;
-`package.json` has the AWS SDK and `dev:operator`. Nothing else outside this folder needs to change.
+This module only does something because the **host service** (`services/developer-portal-ms`) calls it. The host code is not in this folder. This list comes from the earlier design doc (dated 2026-11-06, kept in git history), so confirm it against the real host files:
+
+| Host file | What it does for this module |
+|---|---|
+| `src/index.ts` | Calls `registerOperator(...)` **once**, before the portal's catch-all. Defines the optional `--operator-report-*` command-line options. Allows the login `fromUrl` redirect for `/operator/home`. The portal's own `--auth0-base-url` is passed in as `auth0BaseUrl` |
+| `src/portal-ui.ts` | Exports the three helpers `router.ts` imports (`isDocumentRequest`, `noStore`, `spaCacheHeaders`). Its no-store policy also covers `/operator/home` |
+| `tsconfig.json` | Compiles `modules/` (the old doc says tests and the dev server were excluded) |
+| `package.json` | Has `@aws-sdk/client-s3` and the `dev:operator` script |
+| Drone `build-app` step and `developerPortal.Dockerfile` | Build the dashboard and copy its `build/` into the image. The service starts at `./dist/src/index.js` |
+
 The one import this folder makes from the host is `../../src/portal-ui` (in `router.ts`), so the folder must stay at the same depth.
 
 ## Run locally
