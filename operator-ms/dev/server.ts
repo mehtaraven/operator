@@ -1,7 +1,7 @@
 /* istanbul ignore file */
 import express from "express";
 import { OPERATOR_API_PATH, createApiRouter } from "../api";
-import { resolveSettings } from "../settings";
+import { OperatorSettings, resolveSettings } from "../settings";
 import { createLogger } from "../shared/logger";
 
 /**
@@ -11,7 +11,8 @@ import { createLogger } from "../shared/logger";
  */
 const port = Number(process.env.PORT ?? 7575);
 const log = createLogger("debug", { service: "operator-dev" });
-const settings = resolveSettings({ operatorReportSource: process.env.REPORT_SOURCE }, { development: true });
+// This server picks its own source (sample files unless REPORT_SOURCE=s3), so the ENVIRONMENT switch in settings.ts does not apply here.
+const settings: OperatorSettings = { ...resolveSettings(), source: process.env.REPORT_SOURCE === "s3" ? "s3" : "local" };
 
 express()
     .use(OPERATOR_API_PATH, createApiRouter(settings, log))

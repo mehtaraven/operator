@@ -5,7 +5,7 @@ const W = 640;
 const H = 180;
 const PAD = { top: 12, right: 12, bottom: 24, left: 40 };
 
-export interface ChartPoint {
+interface ChartPoint {
     id: string;
     finishedAt: string;
     buildNumber: string | null;

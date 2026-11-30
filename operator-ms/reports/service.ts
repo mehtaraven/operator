@@ -1,60 +1,70 @@
+/**
+ * Business logic for e2e reports.
+ * HTTP routes call these methods — no Express or HTTP logic lives here.
+ *
+ * Storage cost model:
+ *   listRuns() on the repository is cheap (just a listing of keys + timestamps).
+ *   Report bodies (the actual JSON files in S3) are only read when needed.
+ */
+
 import { HttpError, badRequest, notFound } from "../shared/errors";
-import { mapWithConcurrency } from "../shared/pool";
 import { IdentifiedReport, analyzeRun, buildTrends, passRate } from "./aggregate";
-import { ReportRepository, compareNewestFirst } from "./repository";
-import { decodeCursor, decodeRunId, encodeCursor } from "./run-id";
+import { ReportRepository } from "./repository";
+import { decodeRunId } from "./run-id";
 import { BranchSummary, RunDetail, RunMode, RunPage, RunRef, RunReport, RunSummary, StorageStatus, Trends } from "./types";
 
 export interface RunFilter {
     branch?: string;
     mode?: RunMode;
-    /** `meta.status` as written by Playwright: passed, failed, timedout, interrupted. */
+    /** Status as written by Playwright: "passed", "failed", "timedout", "interrupted". */
     status?: string;
 }
 
-export interface ReportsServiceOptions {
-    /** Parallel report reads per request. */
-    fetchConcurrency: number;
-    /**
-     * Upper bound on runs examined per request when a filter needs report bodies (mode/status). Keeps one request's
-     * storage cost bounded; the response carries a cursor so the caller can continue.
-     */
-    maxScan: number;
-}
-
-interface Collected {
-    matches: IdentifiedReport[];
-    /** Index in the listing after the last examined run. */
-    nextIndex: number;
-    skipped: number;
-}
-
-/**
- * The e2e reports use cases. No HTTP in here: routes call it today, and a future scheduled job (digest, cleanup)
- * can call the same methods directly.
- *
- * Cost model: the listing is cheap (cached S3 ListObjects); report bodies are the expensive part, so every method
- * reads only as many bodies as it returns (plus filtered-out ones, capped by `maxScan`), never the whole bucket.
- */
 export class ReportsService {
-    constructor(
-        private readonly repository: ReportRepository,
-        private readonly options: ReportsServiceOptions,
-    ) {}
+    constructor(private readonly repository: ReportRepository) {}
 
-    /** One page of runs, newest first. `cursor` comes from the previous page's `nextCursor`. */
-    async listRuns(filter: RunFilter, { limit, cursor }: { limit: number; cursor?: string }): Promise<RunPage> {
-        const runs = this.onBranch(await this.repository.listRuns(), filter.branch);
-        const start = cursor === undefined ? 0 : this.indexAfter(runs, cursor);
-        const { matches, nextIndex, skipped } = await this.collect(runs, start, filter, limit);
-        const hasMore = nextIndex < runs.length && nextIndex > 0;
+    /**
+     * Returns one page of runs, newest first.
+     * offset: how many runs to skip (0 = first page, 30 = second page, etc.)
+     * limit:  how many runs to return
+     */
+    async listRuns(filter: RunFilter, { limit, offset = 0 }: { limit: number; offset?: number }): Promise<RunPage> {
+        // Get the full listing — cheap, no S3 body reads
+        let runs = await this.repository.listRuns();
+
+        // Filter by branch from the listing (no body reads needed — branch is in the listing)
+        if (filter.branch) runs = runs.filter((r) => r.branch === filter.branch);
+
+        const needsBodyFilter = filter.mode !== undefined || filter.status !== undefined;
+
+        // Decide which runs to fetch bodies for:
+        // - mode/status filter active: fetch all, filter, then paginate
+        // - no body filter: fetch only the current page
+        const runsToFetch = needsBodyFilter ? (runs as RunRef[]) : (runs as RunRef[]).slice(offset, offset + limit);
+        const bodies = await Promise.all(runsToFetch.map((r) => this.repository.getReport(r)));
+
+        // Apply mode/status filter and collect skipped (unreadable) count
+        const matched: Array<{ run: RunRef; report: RunReport }> = [];
+        let skipped = 0;
+        bodies.forEach((report, i) => {
+            if (!report) { skipped++; return; }
+            if (filter.mode && report.meta.mode !== filter.mode) return;
+            if (filter.status && report.meta.status !== filter.status) return;
+            matched.push({ run: runsToFetch[i], report });
+        });
+
+        const page = needsBodyFilter ? matched.slice(offset, offset + limit) : matched;
+        const total = needsBodyFilter ? matched.length : runs.length;
+        const nextOffset = offset + limit < total ? offset + limit : null;
+
         return {
-            runs: matches.map(toSummary),
-            nextCursor: hasMore ? encodeCursor(runs[nextIndex - 1]) : null,
+            runs: page.map(({ run, report }) => toSummary(run.id, report)),
+            nextOffset,
             skipped,
         };
     }
 
+    /** Returns the full detail for a single run, including per-test analysis. */
     async getRun(id: string): Promise<RunDetail> {
         const key = decodeRunId(id);
         if (!key) throw badRequest("Run id is not valid");
@@ -63,28 +73,44 @@ export class ReportsService {
         return { ...report, id, passRate: passRate(report.totals), analysis: analyzeRun(report) };
     }
 
-    /** Trends over the latest `limit` runs that match the filter. */
+    /** Returns trend chart data and top failing/flaky tests over the latest `limit` runs. */
     async getTrends(filter: RunFilter, limit: number): Promise<Trends> {
-        const runs = this.onBranch(await this.repository.listRuns(), filter.branch);
-        const { matches, skipped } = await this.collect(runs, 0, filter, limit);
-        return { ...buildTrends(matches), skipped };
+        let runs = await this.repository.listRuns();
+        if (filter.branch) runs = runs.filter((r) => r.branch === filter.branch);
+
+        const page = (runs as RunRef[]).slice(0, limit);
+        const bodies = await Promise.all(page.map((r) => this.repository.getReport(r)));
+
+        const identified: IdentifiedReport[] = [];
+        let skipped = 0;
+        bodies.forEach((report, i) => {
+            if (!report) { skipped++; return; }
+            if (filter.mode && report.meta.mode !== filter.mode) return;
+            if (filter.status && report.meta.status !== filter.status) return;
+            identified.push({ id: page[i].id, report });
+        });
+
+        return { ...buildTrends(identified), skipped };
     }
 
-    /** Branches with stored runs, most recently active first. Listing only, no report reads. */
+    /** Returns all branches with stored runs, most recently active first. No body reads. */
     async listBranches(): Promise<BranchSummary[]> {
         const branches = new Map<string, BranchSummary>();
         for (const run of await this.repository.listRuns()) {
             const existing = branches.get(run.branch);
-            // The listing is newest first, so the first run seen per branch is its latest.
-            if (existing) existing.runs += 1;
-            else branches.set(run.branch, { branch: run.branch, runs: 1, latestStoredAt: new Date(run.storedAt).toISOString() });
+            // Listing is newest first, so the first time we see a branch it's the latest run
+            if (existing) {
+                existing.runs += 1;
+            } else {
+                branches.set(run.branch, { branch: run.branch, runs: 1, latestStoredAt: new Date(run.storedAt).toISOString() });
+            }
         }
         return [...branches.values()];
     }
 
     /**
-     * Is report storage reachable right now (not from cache)? Never throws: an unreachable store is a normal answer here, so the
-     * dashboard can say why (e.g. `AccessDenied`) instead of showing an empty page.
+     * Checks whether S3 is reachable right now. Never throws.
+     * The dashboard uses this to show a helpful banner when storage is misconfigured.
      */
     async status(): Promise<StorageStatus> {
         const source = this.repository.name;
@@ -92,54 +118,12 @@ export class ReportsService {
             await this.repository.ping();
             return { source, reachable: true };
         } catch (error) {
-            return { source, reachable: false, reason: (error instanceof HttpError && error.reason) || "Unavailable" };
+            const reason = (error instanceof HttpError && error.reason) || "Unavailable";
+            return { source, reachable: false, reason };
         }
-    }
-
-    private onBranch(runs: readonly RunRef[], branch: string | undefined): readonly RunRef[] {
-        return branch === undefined ? runs : runs.filter((run) => run.branch === branch);
-    }
-
-    /** First index strictly after the cursor position: binary search over the sorted listing, O(log n). */
-    private indexAfter(runs: readonly RunRef[], cursor: string): number {
-        const position = decodeCursor(cursor);
-        if (!position) throw badRequest('"cursor" is not valid');
-        let low = 0;
-        let high = runs.length;
-        while (low < high) {
-            const mid = (low + high) >>> 1;
-            if (compareNewestFirst(runs[mid], position) <= 0) low = mid + 1;
-            else high = mid;
-        }
-        return low;
-    }
-
-    /**
-     * Reads reports from `start` in listing order until `limit` match the filter, the listing ends, or `maxScan` runs
-     * have been examined. Each batch is exactly the number still needed, so no more bodies are read than can be used.
-     */
-    private async collect(runs: readonly RunRef[], start: number, filter: RunFilter, limit: number): Promise<Collected> {
-        const scanEnd = Math.min(runs.length, start + this.options.maxScan);
-        const matches: IdentifiedReport[] = [];
-        let skipped = 0;
-        let index = start;
-        while (matches.length < limit && index < scanEnd) {
-            const batch = runs.slice(index, Math.min(scanEnd, index + limit - matches.length));
-            const reports = await mapWithConcurrency(batch, this.options.fetchConcurrency, (run) => this.repository.getReport(run));
-            reports.forEach((report, offset) => {
-                if (!report) skipped += 1;
-                else if (matchesFilter(report, filter)) matches.push({ id: batch[offset].id, report });
-            });
-            index += batch.length;
-        }
-        return { matches, nextIndex: index, skipped };
     }
 }
 
-function matchesFilter({ meta }: RunReport, { mode, status }: RunFilter): boolean {
-    return (mode === undefined || meta.mode === mode) && (status === undefined || meta.status === status);
-}
-
-function toSummary({ id, report: { meta, totals } }: IdentifiedReport): RunSummary {
-    return { id, meta, totals, passRate: passRate(totals) };
+function toSummary(id: string, report: RunReport): RunSummary {
+    return { id, meta: report.meta, totals: report.totals, passRate: passRate(report.totals) };
 }

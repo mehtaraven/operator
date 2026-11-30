@@ -106,9 +106,9 @@ export interface RunSummary {
 
 export interface RunPage {
     runs: RunSummary[];
-    /** Pass back as `cursor` to get the next page; null when there are no more runs. */
-    nextCursor: string | null;
-    /** Runs in the scanned range whose report could not be read. */
+    /** The offset to pass as ?offset= to get the next page; null when there are no more runs. */
+    nextOffset: number | null;
+    /** Runs whose report could not be read (unreadable or missing). */
     skipped: number;
 }
 
@@ -135,15 +135,24 @@ export interface CauseGroup {
     tests: Array<Pick<FailureEntry, "title" | "file" | "line" | "retries">>;
 }
 
-export type RunCounts = Record<TestStatus, number> & Record<Exclude<FailureCategory, "unknown">, number>;
+/** Per-status and per-failure-category counts for a single run. */
+export interface RunCounts {
+    passed: number;
+    failed: number;
+    skipped: number;
+    flaky: number;
+    // Failure category counts (subset of failed)
+    environment: number;
+    regression: number;
+}
 
 /** Everything the run page shows, derived once on the server. */
 export interface RunAnalysis {
-    /** Failed first, then flaky, then the rest, otherwise in reporter order. */
+    /** Failed first, then flaky, then the rest, in reporter order. */
     tests: TestRow[];
     counts: RunCounts;
     causes: CauseGroup[];
-    /** Most failures first, then by name. */
+    /** Most failures first, then alphabetically. */
     areas: AreaEntry[];
 }
 

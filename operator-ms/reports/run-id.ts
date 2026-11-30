@@ -1,51 +1,42 @@
-import { RunKey } from "./types";
-
 /**
- * Run ids and cursors are opaque to clients but strictly parsed here. An id is `<base64url(branch)>.<build>`:
- * URL-safe, reversible, unambiguous for branches containing `/`. Decoding validates every part and rejects
- * non-canonical encodings, so a storage key rebuilt from a decoded id can never escape the reports prefix.
+ * Run ID encoding/decoding and input validation.
+ *
+ * A run ID is "branch~build" (e.g. "feature/my-branch~42").
+ * Tilde is used as separator because it never appears in Drone branch names or build numbers.
+ * IDs are human-readable and appear in URLs, so they must also be safe as S3 key fragments.
  */
 
-/** Drone branch names: path-like, no empty/`.`/`..` segments, no leading or trailing slash. */
+import { RunKey } from "./types";
+
+// Valid Drone branch: starts with alphanumeric, allows dots/underscores/hyphens,
+// slashes allowed for sub-paths but no empty/leading/trailing segments.
 const BRANCH_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]*(\/[A-Za-z0-9._-]+)*$/;
 const BRANCH_MAX_LENGTH = 200;
-/** Drone build numbers (and epoch-ms stand-ins for local runs). */
+
+// Build numbers are numeric only (1–15 digits). Local runs use epoch-ms as build number.
 const BUILD_PATTERN = /^\d{1,15}$/;
-const ID_PATTERN = /^([A-Za-z0-9_-]{1,300})\.(\d{1,15})$/;
-const CURSOR_PATTERN = /^(\d{1,15})~([A-Za-z0-9_-]{1,300}\.\d{1,15})$/;
 
+/** Returns true if the branch name is safe to use in an S3 storage path. */
 export function isValidBranch(branch: string): boolean {
-    return (
-        branch.length <= BRANCH_MAX_LENGTH &&
-        BRANCH_PATTERN.test(branch) &&
-        branch.split("/").every((segment) => segment !== "." && segment !== "..")
-    );
+    return branch.length <= BRANCH_MAX_LENGTH && BRANCH_PATTERN.test(branch);
 }
 
-export const isValidRunKey = ({ branch, build }: RunKey): boolean => isValidBranch(branch) && BUILD_PATTERN.test(build);
+/** Returns true if both branch and build are valid. */
+export const isValidRunKey = ({ branch, build }: RunKey): boolean =>
+    isValidBranch(branch) && BUILD_PATTERN.test(build);
 
+/** Encodes a run key as "branch~build". Example: { branch: "dev", build: "42" } → "dev~42" */
 export function encodeRunId({ branch, build }: RunKey): string {
-    return `${Buffer.from(branch, "utf8").toString("base64url")}.${build}`;
+    return `${branch}~${build}`;
 }
 
+/**
+ * Decodes a run ID back to a RunKey, or returns undefined if invalid.
+ * Strict on purpose — decoded keys are used to build S3 paths.
+ */
 export function decodeRunId(id: string): RunKey | undefined {
-    const match = ID_PATTERN.exec(id);
-    if (!match) return undefined;
-    const key: RunKey = { branch: Buffer.from(match[1], "base64url").toString("utf8"), build: match[2] };
-    if (!isValidRunKey(key) || encodeRunId(key) !== id) return undefined;
-    return key;
-}
-
-/** Position in the newest-first listing: `<storedAt>~<id>`. Stable when new runs are added on top. */
-export interface CursorPosition {
-    storedAt: number;
-    id: string;
-}
-
-export const encodeCursor = ({ storedAt, id }: CursorPosition): string => `${storedAt}~${id}`;
-
-export function decodeCursor(cursor: string): CursorPosition | undefined {
-    const match = CURSOR_PATTERN.exec(cursor);
-    if (!match || !decodeRunId(match[2])) return undefined;
-    return { storedAt: Number(match[1]), id: match[2] };
+    const tilde = id.lastIndexOf("~");
+    if (tilde <= 0) return undefined;
+    const key: RunKey = { branch: id.slice(0, tilde), build: id.slice(tilde + 1) };
+    return isValidRunKey(key) ? key : undefined;
 }

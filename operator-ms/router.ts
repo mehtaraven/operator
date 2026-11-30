@@ -1,13 +1,28 @@
+/**
+ * Registers the operator dashboard and API on the host Express app.
+ *
+ * HOW IT WORKS:
+ * 1. Environment guard: checks whether this is an allowed host (localhost or SIT).
+ *    If not, nothing is registered — the routes simply don't exist. This means
+ *    the dashboard can never accidentally be enabled on any other host.
+ *
+ * 2. Settings + allow-list: resolved and validated once at startup. If anything
+ *    is misconfigured (bad bucket name, malformed email list), the module stays
+ *    disabled and logs the reason instead of taking the whole portal down.
+ *
+ * 3. Two things get mounted on the host app:
+ *    - The JSON API at OPERATOR_API_PATH (with auth guard)
+ *    - The React SPA files at OPERATOR_UI_PATH (with auth guard)
+ */
 import express, { Express } from "express";
 import path from "path";
 // The only imports from the host service: three small portal-UI helpers (cache headers, "is this a page navigation").
 import { isDocumentRequest, noStore, spaCacheHeaders } from "../../src/portal-ui";
-import { apiGuard, uiGuard } from "./access";
-import { OPERATOR_ALLOWED_EMAILS } from "./allowed-emails";
-import { parseAllowedEmails } from "./allowed-users";
+import { apiGuard, uiGuard } from "./security/access";
+import { OPERATOR_ALLOWED_EMAILS, parseAllowedEmails } from "./security/allowed-users";
 import { OPERATOR_API_PATH, createApiRouter } from "./api";
-import { isOperatorEnvironment } from "./environment";
-import { OperatorSettings, OperatorSettingsInput, resolveSettings } from "./settings";
+import { isOperatorEnvironment } from "./security/environment";
+import { OperatorSettingsInput, resolveSettings } from "./settings";
 import { ConfigError } from "./shared/errors";
 import { Logger, createLogger } from "./shared/logger";
 
@@ -28,7 +43,7 @@ export interface OperatorHostOptions extends OperatorSettingsInput {
 
 /**
  * Registers the operator dashboard and API on the host app, but only in an allowed environment (see `environment.ts`):
- * anywhere else (production) nothing is registered and `/operator/*` is a plain 404. Invalid optional settings or a malformed
+ * anywhere else nothing is registered and `/operator/*` is a plain 404. Invalid optional settings or a malformed
  * allow-list also leave it disabled (logged) instead of taking the whole portal down. Returns whether it was registered.
  *
  * Call it before the portal's catch-all UI registration.
@@ -40,10 +55,10 @@ export function registerOperator(app: Express, options: OperatorHostOptions): bo
         return false;
     }
 
-    let settings: OperatorSettings;
+    let settings: ReturnType<typeof resolveSettings>;
     let allowed: ReadonlySet<string>;
     try {
-        settings = resolveSettings(options, { development: options.development });
+        settings = resolveSettings(options);
         allowed = parseAllowedEmails(options.allowedEmails ?? OPERATOR_ALLOWED_EMAILS);
     } catch (error) {
         if (!(error instanceof ConfigError)) throw error;

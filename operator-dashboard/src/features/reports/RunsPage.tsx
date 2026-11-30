@@ -136,7 +136,8 @@ function RunRow({ run }: { run: RunSummary }) {
                 <StatusBadge status={run.totals.failed ? "failed" : "passed"} />
             </td>
             <td>
-                <Link to={`/runs/${run.id}`}>#{run.meta.buildNumber ?? "local"}</Link>
+                {/* The id is "branch~build" and a branch can contain "/", so it must be URL-encoded to stay one path segment. */}
+                <Link to={`/runs/${encodeURIComponent(run.id)}`}>#{run.meta.buildNumber ?? "local"}</Link>
             </td>
             <td title={formatDate(run.meta.finishedAt)}>{relativeTime(run.meta.finishedAt)}</td>
             <td>{run.meta.branch ?? "—"}</td>

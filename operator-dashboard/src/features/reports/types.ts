@@ -4,9 +4,9 @@
  */
 export type RunMode = "mock" | "real";
 export type TestStatus = "passed" | "failed" | "skipped" | "flaky";
-export type FailureCategory = "environment" | "regression" | "unknown";
+type FailureCategory = "environment" | "regression" | "unknown";
 
-export interface ReportMeta {
+interface ReportMeta {
     finishedAt: string;
     status: string;
     environment: string;
@@ -21,7 +21,7 @@ export interface ReportMeta {
     buildLink: string | null;
 }
 
-export interface ReportTotals {
+interface ReportTotals {
     total: number;
     passed: number;
     failed: number;
@@ -38,18 +38,19 @@ export interface RunSummary {
 
 export interface RunPage {
     runs: RunSummary[];
-    nextCursor: string | null;
+    /** The offset to pass as `?offset=` to get the next page; null when there are no more runs. */
+    nextOffset: number | null;
     skipped: number;
 }
 
-export interface AttemptEntry {
+interface AttemptEntry {
     attempt: number;
     status: string;
     durationMs: number;
     error?: string;
 }
 
-export interface FailureEntry {
+interface FailureEntry {
     title: string;
     file: string;
     line: number;
@@ -66,7 +67,7 @@ export interface FailureEntry {
     attempts?: AttemptEntry[];
 }
 
-export interface AreaEntry {
+interface AreaEntry {
     area: string;
     total: number;
     passed: number;
@@ -107,7 +108,7 @@ export interface RunDetail {
     };
 }
 
-export interface TrendPoint {
+interface TrendPoint {
     id: string;
     finishedAt: string;
     branch: string | null;
