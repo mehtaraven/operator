@@ -1,12 +1,12 @@
-# Security, Endpoints, and the Portal-UI Import
+# Security, Endpoints, and the Router Helpers
 
 This document answers:
 1. What is the main URL to open the dashboard UI?
 2. How does security work overall (UI + backend)?
 3. Is any authentication shared between the UI and the backend?
-4. What is `uiGuard` and how does it use the imported functions?
+4. What is `uiGuard` and how does it use `isDocumentRequest`?
 5. Does `access.ts` handle all security by itself?
-6. What is the `portal-ui` import and what does each function do?
+6. What are the two helpers in `router.ts`?
 
 ---
 
@@ -109,7 +109,7 @@ When the session expires mid-use, the next API call gets a `401` back, and the f
 
 ---
 
-## 4. What is `uiGuard` and how does it use the imported functions?
+## 4. What is `uiGuard` and how does it use `isDocumentRequest`?
 
 `uiGuard` is a middleware function in `security/access.ts`. It sits in front of every request to `/operator/home/*` and decides whether to allow, redirect, or block it.
 
@@ -118,17 +118,17 @@ Here is exactly where it is used in `router.ts`:
 ```typescript
 app.use(
     OPERATOR_UI_PATH,          // "/operator/home"
-    noStore,                   // ← imported from portal-ui: sets Cache-Control: no-store on HTML
+    noStore,                   // ← defined in router.ts: sets Cache-Control: no-store
     uiGuard(                   // ← defined in security/access.ts
         options.development,
         allowed,
-        isDocumentRequest      // ← imported from portal-ui: passed IN to uiGuard as a parameter
+        isDocumentRequest      // ← defined in router.ts: passed IN to uiGuard as a parameter
     ),
-    express.static(buildDir, { setHeaders: spaCacheHeaders })  // ← spaCacheHeaders from portal-ui
+    express.static(buildDir)   // serves the built dashboard files
 );
 ```
 
-Notice that `isDocumentRequest` is **passed as a parameter into `uiGuard`**, not called directly in `router.ts`. This is so `security/access.ts` has no direct dependency on the host portal — it just receives the function and uses it. Here is `uiGuard`'s full logic:
+Notice that `isDocumentRequest` is **passed as a parameter into `uiGuard`**, not imported by `security/access.ts`. That keeps `access.ts` free of any request-type logic; it just receives the function and uses it. Here is `uiGuard`'s full logic:
 
 ```typescript
 export function uiGuard(
@@ -200,47 +200,29 @@ security/http.ts          →  "Add security headers to every API response"
 
 ---
 
-## 6. What are the three imported functions from `portal-ui`?
+## 6. What are the two helpers in `router.ts`?
 
-```typescript
-import { isDocumentRequest, noStore, spaCacheHeaders } from "../../src/portal-ui";
-```
-
-This file lives in the host portal (`developer-portal-ms/src/portal-ui`), not in this repo. These three are small utilities the portal already has — `operator-ms` borrows them rather than duplicating them.
+Both are small private functions at the top of `router.ts`. The module imports nothing from the host portal.
 
 ### `isDocumentRequest(req)` — used inside `uiGuard`
 
-Tells whether the browser is navigating to a page vs fetching an asset. It reads the `Sec-Fetch-Dest` header:
-- `document` → page navigation → returns `true`
-- `script`, `style`, `fetch`, `xhr` → asset/data request → returns `false`
+```typescript
+const isDocumentRequest = (req: Request): boolean => req.get("Sec-Fetch-Dest") === "document";
+```
 
-**Used by:** `uiGuard` to decide between redirect-to-login vs plain-401 (explained in section 4 above).
+Tells whether the browser is navigating to a page or fetching a file. Browsers send the `Sec-Fetch-Dest` header themselves:
+- `document` → page navigation → returns `true`
+- `script`, `style`, `image`, `empty` (fetch) → returns `false`
+
+**Used by:** `uiGuard` to decide between redirect-to-login and a plain 401 (section 4 above).
 
 ### `noStore` — applied before `uiGuard`
 
-An Express middleware. Sets `Cache-Control: no-store` on the response. Applied to every request under `/operator/home/` before `express.static` serves the files.
+An Express middleware that sets `Cache-Control: no-store` on every response under `/operator/home/`: pages, JS/CSS files, login redirects and 403s. `express.static` and `res.sendFile` keep a header that is already set, so nothing there is cached.
 
-**Purpose:** Prevents the browser from caching the HTML shell (`index.html`). The HTML references JS/CSS files by their hashed filenames (e.g. `index-abc123.js`). If the browser cached the HTML from an old deploy and you deployed new JS, it would load old JS. With `no-store` on the HTML, every page load fetches fresh HTML, which always points to the current files.
+**Purpose:** The HTML shell (`index.html`) points at JS/CSS files by hashed names (e.g. `index-abc123.js`). After a deploy those old files are gone. If a browser had cached the old `index.html`, it would ask for files that no longer exist and show a blank page. With `no-store`, every visit gets the current `index.html`.
 
-**Used by:** `router.ts` — placed directly in the middleware chain before `uiGuard`.
-
-### `spaCacheHeaders(res, path)` — applied inside `express.static`
-
-Passed as the `setHeaders` option to `express.static`. Called for each file being served. Sets different cache headers based on the file:
-- Hashed asset files (JS/CSS with a content-hash in the name) → `Cache-Control: private, max-age=31536000, immutable` (cache for 1 year, never revalidate)
-- Other files → shorter or no cache
-
-**Purpose:** The opposite of `noStore`. Vite puts a unique hash in every JS and CSS filename based on the file content. If the content changes, the filename changes, so the browser can never accidentally serve a stale JS file. The `immutable` flag tells the browser: "this filename will never serve different content, so never bother checking for updates."
-
-**Used by:** `router.ts` — `express.static(buildDir, { setHeaders: spaCacheHeaders })`.
-
-Together `noStore` (on HTML) and `spaCacheHeaders` (on assets) implement the standard SPA caching strategy:
-
-```
-index.html          → Cache-Control: no-store     (always fetch fresh, points to current assets)
-index-abc123.js     → Cache-Control: immutable     (cache forever, filename guarantees freshness)
-styles-def456.css   → Cache-Control: immutable     (same)
-```
+**Trade-off:** the JS/CSS is also downloaded again on every visit. For a small internal tool that is fine.
 
 ---
 
@@ -254,6 +236,5 @@ styles-def456.css   → Cache-Control: immutable     (same)
 | What is `uiGuard`? | Middleware in `security/access.ts` that checks auth and uses `isDocumentRequest` to decide redirect vs 401 |
 | Does `security/access.ts` own all security? | No — all 4 files in `security/` together form the full security layer |
 | What is `isDocumentRequest`? | Tells uiGuard whether a request is a page navigation (redirect) or an asset fetch (401) |
-| What is `noStore`? | Sets `Cache-Control: no-store` on the HTML shell |
-| What is `spaCacheHeaders`? | Sets long `immutable` cache on hashed JS/CSS asset files |
-| Where does `portal-ui` live? | `developer-portal-ms/src/portal-ui` — the host portal, not this repo |
+| What is `noStore`? | Sets `Cache-Control: no-store` on everything under `/operator/home` |
+| Does the module import anything from the host? | No. Both helpers are defined in `router.ts` |

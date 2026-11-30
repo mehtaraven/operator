@@ -100,7 +100,7 @@ When something breaks or you need to change something, this is the place to look
 | `S3-ACCESS.md` | Short version: how S3 is accessed, the two operations used, how AWS credentials work, what happens when S3 is down. |
 | `S3-FLOW.md` | **The full S3 story:** where it happens, what is used, every config value, credentials, exact S3 calls per endpoint, what happens to the data, errors, permissions, how to test by hand. With mermaid diagrams. |
 | `CONFIG.md` | Every configuration option, hardcoded value, validation rule, and how to override for local dev. |
-| `SECURITY-AND-ENDPOINTS.md` | The UI URL, all 3 security layers, how Auth0 is shared, what `uiGuard` does, what the portal-ui import does. |
+| `SECURITY-AND-ENDPOINTS.md` | The UI URL, all 3 security layers, how Auth0 is shared, what `uiGuard` does, the two helpers in `router.ts`. |
 | `UI-GUARD.md` | Deep dive into `uiGuard` — what it is, why it is needed, the 4 scenarios it handles, the full decision tree. |
 | `FAQ.md` | 26 questions people are likely to ask about operator-ms, with answers (access, S3, limits, troubleshooting, known weak spots). |
 | `SIT-FLOW.md` | What starts and how it flows in SIT, file by file: build, portal start-up, opening the page, and one API request end to end. |

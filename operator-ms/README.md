@@ -8,7 +8,7 @@ Backend of the **operator dashboard**, an internal Web SDK team tool that shows 
 
 ```
 index.ts          the ONLY public entry: registerOperator(app, opts), OPERATOR_UI_PATH
-router.ts         STARTUP: registers the API + dashboard files on the host (the one file that imports from the host)
+router.ts         STARTUP: registers the API + dashboard files on the host (imports nothing from the host)
 api.ts            builds the JSON API router: createApiRouter, OPERATOR_API_PATH
 settings.ts       the ENVIRONMENT switch (SIT or local) + S3 bucket/region/prefix defaults and validation
 security/         environment.ts (host check), access.ts (login + allow-list guards),
@@ -51,17 +51,17 @@ const ENVIRONMENT: "SIT" | "local" = "SIT";
 
 ## How the host touches it
 
-This module only does something because the **host service** (`services/developer-portal-ms`) calls it. The host code is not in this folder. This list comes from the earlier design doc (dated 2026-11-06, kept in git history), so confirm it against the real host files:
+This module only does something because the **host service** (`services/developer-portal-ms`) calls it. The host code is not in this folder:
 
 | Host file | What it does for this module |
 |---|---|
-| `src/index.ts` | Calls `registerOperator(...)` **once**, before the portal's catch-all. Defines the optional `--operator-report-*` command-line options. Allows the login `fromUrl` redirect for `/operator/home`. The portal's own `--auth0-base-url` is passed in as `auth0BaseUrl` |
-| `src/portal-ui.ts` | Exports the three helpers `router.ts` imports (`isDocumentRequest`, `noStore`, `spaCacheHeaders`). Its no-store policy also covers `/operator/home` |
-| `tsconfig.json` | Compiles `modules/` (the old doc says tests and the dev server were excluded) |
-| `package.json` | Has `@aws-sdk/client-s3` and the `dev:operator` script |
-| Drone `build-app` step and `developerPortal.Dockerfile` | Build the dashboard and copy its `build/` into the image. The service starts at `./dist/src/index.js` |
+| `src/index.ts` | Imports `OPERATOR_UI_PATH` and `registerOperator` from `../modules/operator-ms`. Calls `registerOperator(webserver, { auth0BaseUrl, uiBuildPath, development })` **once**, before the portal's own UI routes. Allows the login `fromUrl` redirect for `/operator/home` |
+| `tsconfig.json` | `include` adds `modules/`; `exclude` adds `modules/**/dev/` (the dev server is not compiled into `dist/`) |
+| `package.json` | Has `@aws-sdk/client-s3` and the optional `dev:operator` script |
+| `.drone.yml` / `.drone-k8s.yml` | A change under `apps/operator-dashboard` rebuilds the portal image; the `build-app` step builds the dashboard (`npm ci`, `npm run build`) |
+| `developerPortal.Dockerfile` | Copies `apps/operator-dashboard/build/` to `/app/operator/build/`, which is where `router.ts` serves it from. The service starts at `./dist/src/index.js` |
 
-The one import this folder makes from the host is `../../src/portal-ui` (in `router.ts`), so the folder must stay at the same depth.
+This folder imports nothing from the host, so it can sit anywhere the host's `tsconfig.json` compiles.
 
 ## Run locally
 
@@ -76,16 +76,17 @@ The full service reads the real bucket by default, so it needs AWS access. For s
 The API alone, with sample reports and no Auth0, Mongo or Oracle: `npm run dev:operator` (port 7575), then start the dashboard with `DEVELOPER_PORTAL_MS=http://localhost:7575`.
 This dev server always uses the samples and ignores `ENVIRONMENT`. To read the real bucket instead (needs your AWS access): `AWS_PROFILE=<profile> REPORT_SOURCE=s3 npm run dev:operator`.
 
-## Settings (all optional)
+## Settings
 
-| Option | Default |
+The host passes only `auth0BaseUrl`, `uiBuildPath` and `development`. The S3 values use these defaults (in `settings.ts`):
+
+| Setting | Default |
 |---|---|
-| `--operator-report-source` | ignored. The source is the `ENVIRONMENT` constant in `settings.ts` |
-| `--operator-report-bucket` | `paymentus-web-sdk-e2e-reports` |
-| `--operator-report-region` | `us-west-2` |
-| `--operator-report-prefix` | `e2e/` |
+| bucket | `paymentus-web-sdk-e2e-reports` |
+| region | `us-west-2` |
+| prefix | `e2e/` |
 
-Invalid values leave the module disabled and log why (the portal keeps running).
+`registerOperator` also accepts `operatorReportBucket`, `operatorReportRegion` and `operatorReportPrefix` to override them, but the host does not pass them today. Invalid values leave the module disabled and log why (the portal keeps running).
 
 ## Extending
 

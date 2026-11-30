@@ -136,13 +136,11 @@ The original worked but had more machinery than a small internal tool needs. It 
 ### 25. What are the known weak spots?
 
 - **No tests.** The test files were deleted. The backend was type-checked and run against the samples in a throwaway sandbox, but there is no automated test suite now.
-- **The dashboard CI may fail.** The dashboard README says Drone runs `npm test`. With the tests deleted, `vitest run` fails when it finds no test files, and `vite.config.ts` still points at a deleted setup file. Check that CI step.
 - **No cache** (see question 18).
 - **`/trends` filters after it takes the newest `limit` runs**, so a `mode` or `status` filter can return fewer points than asked for.
 - **Guard errors (401, 403, 405) have no request id** and no log line, because they happen before the request-id step.
-- **Three helper functions come from the host** (`../../src/portal-ui`). Their source is not in this repo, and the docs describe them from how they are used. Confirm them in the real file.
-- **The module's folder depth matters.** That same import path means the folder must stay at the same depth in the host.
+- **Nothing under `/operator/home` is cached.** The dashboard's JS is downloaded again on every visit. Fine for a small internal tool.
 
 ### 26. What would you improve next?
 
-In order of value: restore or replace the tests (or at least make CI tolerant), add a small cache or a limit on parallel downloads if the bucket grows, make `/trends` filter the same way `/runs` does, and give the guard errors a request id. None of these is needed for SIT today.
+In order of value: add a few tests back, add a small cache or a limit on parallel downloads if the bucket grows, make `/trends` filter the same way `/runs` does, and give the guard errors a request id. None of these is needed for SIT today.

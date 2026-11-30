@@ -23,9 +23,9 @@ In `router.ts`:
 ```typescript
 app.use(
     "/operator/home",
-    noStore,                               // set Cache-Control: no-store on HTML
+    noStore,                               // set Cache-Control: no-store
     uiGuard(development, allowed, isDocumentRequest),   // ← the bouncer
-    express.static(buildDir, { setHeaders: spaCacheHeaders })
+    express.static(buildDir)
 );
 ```
 
@@ -173,29 +173,24 @@ Request hits /operator/home/*
 
 ---
 
-## The three imported functions it uses
+## The two helpers around it
 
-`uiGuard` is defined in `security/access.ts` and uses three things that come from
-the host portal (`../../src/portal-ui`). They are passed in as parameters
-so `security/access.ts` has zero dependency on the host portal directly.
+Both are defined at the top of `router.ts`. Nothing is imported from the host portal.
 
-| Function | Where it comes from | How uiGuard uses it |
+| Function | Where it is used | What it does |
 |----------|-------------------|---------------------|
-| `isDocumentRequest` | Passed into `uiGuard` as a parameter from `router.ts` | Decides: redirect anonymous users (page nav) vs return 401 (asset fetch) |
-| `noStore` | Applied by `router.ts` before `uiGuard` | Sets `Cache-Control: no-store` on the HTML shell so browsers don't cache it |
-| `spaCacheHeaders` | Applied by `router.ts` inside `express.static` after `uiGuard` | Sets long `immutable` cache on hashed JS/CSS files |
+| `isDocumentRequest` | Passed into `uiGuard` as a parameter | `Sec-Fetch-Dest` is `document`? Decides: redirect anonymous users (page nav) vs return 401 (file fetch) |
+| `noStore` | Applied by `router.ts` before `uiGuard` | Sets `Cache-Control: no-store` on everything under `/operator/home`, so browsers never keep an old `index.html` |
 
-`uiGuard` itself only directly calls `isDocumentRequest`.
-`noStore` and `spaCacheHeaders` are applied around `uiGuard` by `router.ts`,
-not inside it.
+`uiGuard` itself only calls `isDocumentRequest`. `noStore` runs before it, in `router.ts`.
 
 ---
 
-## Why is `isDocumentRequest` passed as a parameter rather than imported directly?
+## Why is `isDocumentRequest` passed as a parameter?
 
 ```typescript
-// router.ts imports it from the portal:
-import { isDocumentRequest } from "../../src/portal-ui";
+// router.ts defines it:
+const isDocumentRequest = (req: Request): boolean => req.get("Sec-Fetch-Dest") === "document";
 
 // Then passes it into uiGuard:
 uiGuard(development, allowed, isDocumentRequest)
@@ -204,22 +199,11 @@ uiGuard(development, allowed, isDocumentRequest)
 export function uiGuard(
     development: boolean,
     allowed: ReadonlySet<string>,
-    isDocumentRequest: (req: Request) => boolean  // ← just a function type, no portal import
+    isDocumentRequest: (req: Request) => boolean
 ): RequestHandler { ... }
 ```
 
-This design keeps `security/access.ts` **independent of the host portal**.
-`security/access.ts` only imports from Express — nothing from the company codebase.
-This means it can be read, understood, and tested without needing to know
-anything about the portal.
-
-`router.ts` is the only file that imports from the portal, and it is
-clearly marked with a comment:
-
-```typescript
-// The only imports from the host service:
-import { isDocumentRequest, noStore, spaCacheHeaders } from "../../src/portal-ui";
-```
+This keeps `security/access.ts` about one thing, who is allowed in. It only imports Express types.
 
 ---
 

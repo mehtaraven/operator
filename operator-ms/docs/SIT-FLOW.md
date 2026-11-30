@@ -68,7 +68,7 @@ flowchart TD
     ST -- "invalid" --> ERR["shared/errors.ts ConfigError<br/>logged, module stays off"]
     AU --> M1["router.ts mounts the API<br/>apiGuard from security/access.ts<br/>then createApiRouter from api.ts"]
     M1 --> API["api.ts createApiRouter<br/>runs once, see below"]
-    API --> M2["router.ts mounts the dashboard files<br/>noStore, uiGuard, express.static (host helpers)"]
+    API --> M2["router.ts mounts the dashboard files<br/>noStore, uiGuard, express.static"]
     M2 --> M3["router.ts adds the catch-all<br/>app.get /operator/home/*"]
     M3 --> DONE["log: operator dashboard enabled<br/>return true"]
 ```
@@ -100,7 +100,7 @@ sequenceDiagram
 
     B->>H: GET /operator/home
     H->>R: request reaches the /operator/home mount
-    R->>R: noStore sets Cache-Control no-store (host helper)
+    R->>R: noStore sets Cache-Control no-store (router.ts)
     R->>UG: uiGuard(development, allowed, isDocumentRequest)
     alt not signed in and it is a page navigation
         UG-->>B: 302 redirect to /login
@@ -114,7 +114,7 @@ sequenceDiagram
     B->>H: GET /operator/home/assets/index-hash.js and .css
     H->>UG: guarded again for every file
     UG->>ST: allowed
-    ST-->>B: JS and CSS with long cache headers (spaCacheHeaders, host)
+    ST-->>B: JS and CSS (not cached, noStore)
 ```
 
 The login screen and the `req.oidc` session come from the portal **(host)**. The module only reads the result.

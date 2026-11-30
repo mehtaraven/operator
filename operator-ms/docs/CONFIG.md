@@ -40,11 +40,11 @@ Where reports come from (S3 or sample files) is **not** an option. It is the `EN
 | `operatorReportRegion` | `string` | `"us-west-2"` | AWS region of the bucket. |
 | `operatorReportPrefix` | `string` | `"e2e/"` | The S3 key prefix under which reports are stored. Must end with `/`. |
 
-### Optional — access control
+The host does not pass any of these today, so the defaults are used.
 
-| Option | Type | Default | What it does |
-|--------|------|---------|-------------|
-| `allowedEmails` | `readonly string[]` | `OPERATOR_ALLOWED_EMAILS` from `security/allowed-users.ts` | The list of email addresses that may use the dashboard. Usually left as the default (edit the source file instead). Tests pass their own list here. |
+### Access control
+
+Who may use the dashboard is not an option. It is the `OPERATOR_ALLOWED_EMAILS` list in `security/allowed-users.ts`; edit that file to add or remove a person.
 
 ---
 

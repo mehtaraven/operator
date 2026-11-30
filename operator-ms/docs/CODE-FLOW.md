@@ -122,14 +122,11 @@ Counting only code: **21 TypeScript files** (`index`, `router`, `api`, `settings
 
 ## 3. Who imports whom
 
-An arrow means "imports from". The host portal sits on the far left because `router.ts` is the only file that reaches outside the module.
+An arrow means "imports from". No file imports anything from the host portal; the host imports `index.ts`.
 
 ```mermaid
 flowchart LR
-    HOST["host: ../../src/portal-ui<br/>isDocumentRequest, noStore, spaCacheHeaders"]
-
     index["index.ts"] --> router["router.ts"]
-    router --> HOST
     router --> access["security/access.ts"]
     router --> allowed["security/allowed-users.ts"]
     router --> environment["security/environment.ts"]
@@ -186,7 +183,7 @@ flowchart LR
 
 Two design points to notice:
 
-- `security/access.ts` imports **nothing** from this module, only Express types. The portal helper `isDocumentRequest` is handed to `uiGuard` as a function argument by `router.ts`.
+- `security/access.ts` imports **nothing** from this module, only Express types. The helper `isDocumentRequest` (defined in `router.ts`) is handed to `uiGuard` as a function argument.
 - `service.ts` talks to storage only through the `ReportRepository` interface in `repository.ts`. It does not know whether it is reading S3 or local files.
 
 ---
@@ -208,19 +205,19 @@ The host portal calls this once while building its Express app, **before** it re
 | `operatorReportBucket` | no | S3 bucket name |
 | `operatorReportRegion` | no | AWS region |
 | `operatorReportPrefix` | no | S3 key prefix, must end with `/` |
-| `allowedEmails` | no | Overrides the built-in allow-list |
-| `log` | no | A logger. If missing, a default one is created |
+
+The host passes only `auth0BaseUrl`, `uiBuildPath` and `development`; the S3 values use their defaults.
 
 ### 4.2 Startup flow
 
 ```mermaid
 flowchart TD
-    A["Host calls registerOperator(app, options)"] --> B["log = options.log or createLogger info"]
+    A["Host calls registerOperator(app, options)"] --> B["log = createLogger info"]
     B --> C{"isOperatorEnvironment<br/>(options.auth0BaseUrl)"}
     C -- "host not allowed" --> C1["log.info: not enabled"]
     C1 --> RF["return false<br/>no routes exist, /operator/* is a plain 404"]
     C -- "host allowed" --> D["resolveSettings(options)"]
-    D --> E["parseAllowedEmails(allowedEmails or built-in list)"]
+    D --> E["parseAllowedEmails(OPERATOR_ALLOWED_EMAILS)"]
     D -- "throws ConfigError" --> ERR
     E -- "throws ConfigError" --> ERR["log.error(message)"]
     ERR --> RF
@@ -234,10 +231,10 @@ flowchart TD
 
 ### 4.3 The steps in plain words
 
-1. **Make a logger.** Use `options.log` or create one with `createLogger("info", { service: "developer-portal-ms", module: "operator" })`.
+1. **Make a logger.** `createLogger("info", { service: "developer-portal-ms", module: "operator" })`.
 2. **Environment check.** `isOperatorEnvironment(options.auth0BaseUrl)`. It pulls the hostname out of the URL and compares it **exactly** to `devportal-sit.paymentus.io`, `localhost` or `127.0.0.1`. Anything else, including a missing or malformed URL, returns `false` and the function exits. Nothing is registered, so every `/operator/*` request is a normal 404 from the portal.
 3. **Settings.** `resolveSettings(options)` applies defaults, validates the S3 values, and sets the source from the `ENVIRONMENT` constant. See 7.4.
-4. **Allow-list.** `parseAllowedEmails(options.allowedEmails ?? OPERATOR_ALLOWED_EMAILS)` trims, lowercases and de-duplicates into a `Set`. A malformed entry throws.
+4. **Allow-list.** `parseAllowedEmails(OPERATOR_ALLOWED_EMAILS)` (the list in `security/allowed-users.ts`) trims, lowercases and de-duplicates into a `Set`. A malformed entry throws.
 5. **Config errors do not crash the portal.** Both steps 3 and 4 are inside one `try`. A `ConfigError` is logged and the function returns `false`. Any other kind of error is re-thrown.
 6. **Mount the API:**
    `app.use(OPERATOR_API_PATH, apiGuard(development, allowed), createApiRouter(settings, log))`
@@ -245,9 +242,9 @@ flowchart TD
 7. **Mount the UI files:**
    ```
    app.use(OPERATOR_UI_PATH,
-           noStore,                                             // host helper
+           noStore,                                             // router.ts: Cache-Control no-store
            uiGuard(development, allowed, isDocumentRequest),    // security/access.ts
-           express.static(buildDir, { setHeaders: spaCacheHeaders }))   // host helper for headers
+           express.static(buildDir))                            // serves the built files
    ```
 8. **Mount the catch-all:** `app.get("/operator/home/*", handler)`. The handler decides between "serve the React shell" and "404". See 5.3.
 9. **Log and return `true`.**
@@ -292,7 +289,7 @@ sequenceDiagram
     autonumber
     participant B as Browser
     participant X as Express host app
-    participant NS as noStore (host helper)
+    participant NS as noStore (router.ts)
     participant UG as uiGuard (access.ts)
     participant ST as express.static
     participant CA as catch-all app.get
@@ -316,7 +313,7 @@ sequenceDiagram
     B->>X: GET /operator/home/assets/index-abc123.js
     X->>UG: same guard runs again for every file
     UG->>ST: allowed, so next()
-    ST-->>B: 200 JS file with long cache headers from spaCacheHeaders
+    ST-->>B: 200 JS file (Cache-Control no-store, set by noStore)
     Note over B,CA: A client-side route like /operator/home/runs/xyz has no file on disk
     B->>X: GET /operator/home/runs/xyz
     X->>UG: allowed
@@ -359,15 +356,14 @@ This is what makes deep links such as `/operator/home/runs/feature%2Fx~101` or `
 
 This handler is protected too. The `app.use(OPERATOR_UI_PATH, noStore, uiGuard, static)` registration runs first for every path under `/operator/home`, and `uiGuard` ends the request for anyone not allowed. Only allowed users ever reach the catch-all.
 
-### 5.4 The three helpers imported from the host
+### 5.4 The two helpers in `router.ts`
 
-`router.ts` has one import from outside the module: `import { isDocumentRequest, noStore, spaCacheHeaders } from "../../src/portal-ui"`. The source of that file is not in this repository, so the descriptions below come from the names and from how the code uses them. **Please confirm them against the real `portal-ui` file on the company laptop.**
+Both are defined at the top of `router.ts`, so the module needs nothing from the host.
 
-| Helper | How this module uses it | Expected behavior |
+| Helper | How this module uses it | Behavior |
 |---|---|---|
-| `isDocumentRequest(req)` | Passed into `uiGuard` as a parameter | `true` for a browser page navigation, `false` for script/style/fetch requests (likely reads the `Sec-Fetch-Dest` header) |
-| `noStore` | Express middleware placed before `uiGuard` | Sets `Cache-Control: no-store` |
-| `spaCacheHeaders` | `setHeaders` option of `express.static` | Sets cache headers per served file (long cache for hashed assets) |
+| `isDocumentRequest(req)` | Passed into `uiGuard` as a parameter | `true` when the `Sec-Fetch-Dest` header is `document` (a browser page navigation), `false` for script/style/fetch requests |
+| `noStore` | Express middleware placed before `uiGuard` | Sets `Cache-Control: no-store` on everything under `/operator/home`: pages, files, redirects and 403s. `express.static` and `res.sendFile` keep a header that is already set, so nothing is cached. After a deploy no browser holds an old `index.html` that points at deleted JS files. The cost is that the JS is downloaded again on each visit, which is fine for a small internal tool |
 
 ---
 
@@ -473,10 +469,12 @@ The host is meant to import only from this file. Nothing else here has logic.
 | Item | Details |
 |---|---|
 | `OPERATOR_UI_PATH` | Constant `"/operator/home"` |
-| `OperatorHostOptions` | Interface extending `OperatorSettingsInput` with `auth0BaseUrl`, `uiBuildPath`, `development`, `allowedEmails`, `log` |
+| `isDocumentRequest(req)` | Private helper: `req.get("Sec-Fetch-Dest") === "document"` |
+| `noStore` | Private middleware: sets `Cache-Control: no-store` |
+| `OperatorHostOptions` | Interface extending `OperatorSettingsInput` with `auth0BaseUrl`, `uiBuildPath`, `development` |
 | `registerOperator(app, options)` | Described fully in section 4. Returns `boolean` |
 
-**Calls:** `createLogger`, `isOperatorEnvironment`, `resolveSettings`, `parseAllowedEmails`, `apiGuard`, `createApiRouter`, `noStore`, `uiGuard`, `express.static`, `spaCacheHeaders`, `path.resolve`, `path.extname`, `res.sendFile`.
+**Calls:** `createLogger`, `isOperatorEnvironment`, `resolveSettings`, `parseAllowedEmails`, `apiGuard`, `createApiRouter`, `noStore`, `uiGuard`, `express.static`, `path.resolve`, `path.extname`, `res.sendFile`.
 **Called by:** the host portal (through `index.ts`).
 
 ---
@@ -525,7 +523,7 @@ flowchart TD
 - **Choosing the source is one line:** `ENVIRONMENT === "SIT" ? "s3" : "local"`. There is no per-request or per-option logic.
 - The S3 values are validated even when `ENVIRONMENT` is `"local"`, so a typo is caught early.
 - `localPaths` uses `__dirname`, so it points at the `dev/samples` folder that sits next to the compiled `settings` file.
-- The error text mentions `--operator-report-*` style flags. That suggests the host maps command-line options onto the `operatorReport*` fields. That mapping is host code and is not visible here.
+- The error text mentions `--operator-report-*` style flags. The host does not define those options today, so in practice the defaults are always used.
 - `ENVIRONMENT` is a constant in the source, not an environment variable. Changing it means editing the file and restarting.
 
 ---
@@ -1112,11 +1110,11 @@ These are not bugs you must fix now. They are facts about how the code behaves t
 5. **Guard errors have no request id.** `apiGuard` runs before `requestContext`, so 401/403/405 responses have no `x-request-id`, no security headers from `securityHeaders` and no log line. Errors raised inside the API router (400, 404, 503, 500) do have them.
 6. **Run ids contain `/` when the branch does.** A URL must encode it (`feature%2Fx~101`). The dashboard does this in `RunsPage.tsx` (link) and `api.ts` (`encodeURIComponent` on the request). If you ever build a link by hand, encode the id.
 7. **`development: true` turns off all authentication.** It must never be `true` in SIT. The environment check still applies, but `localhost` is in the allowed list. Where reports come from is a separate switch: the `ENVIRONMENT` constant in `settings.ts`.
-8. **The three `portal-ui` helpers are assumed, not read.** Their source is not in this repository (section 5.4). Check the real file.
+8. **Nothing under `/operator/home` is cached** (`noStore`, section 5.4). The dashboard's JS is downloaded again on every visit. That is fine for a small internal tool; long caching for `/assets/` can be added later if it ever matters.
 9. **Types are duplicated by hand** between `reports/types.ts` here and the dashboard's `types.ts`. A change to an API response shape must be made in both.
 10. **The allow-list rules are no longer enforced by tests.** Keep `security/allowed-users.ts` lowercase, sorted and free of duplicates by hand. A malformed email still fails loudly at startup; a duplicate or unsorted list does not.
-11. **There are no tests any more, and the dashboard's CI may still run them.** The tests in this folder and in `operator-dashboard` were deleted. The dashboard README says Drone's `build-app` step runs `npm ci && npm test && npm run build`. `npm test` is `vitest run`, which exits with an error when it finds no test files unless `--passWithNoTests` is passed. Also `vite.config.ts` still points `setupFiles` at the deleted `src/test/setup.ts`. Check the CI step before merging (a fix is a one-word change to the `test` script, or restoring the test files from git).
-12. **Only partly verified.** The backend passed a strict `tsc` check and a run of the real API against the sample files, in a throwaway sandbox with a stub for `portal-ui`. The real host's TypeScript settings, the real `portal-ui`, Auth0 and S3 access were not available. The dashboard was never compiled here.
+11. **There are no tests.** The tests in this folder and in `operator-dashboard` were deleted. The dashboard's `npm test` is `vitest run --passWithNoTests`, so it passes with no test files.
+12. **Verification so far.** The backend passed a strict `tsc` check and a run of the real API and guards in a throwaway sandbox, and was run end to end on a developer laptop inside developer-portal-ms (with `ENVIRONMENT = "local"`). Real S3 access from SIT has not been tested yet.
 
 ---
 
