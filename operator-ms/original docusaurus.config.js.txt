@@ -534,6 +534,13 @@ Charlotte, North Carolina, 28277
                 changeOrigin: true,
               },
               {
+                // Operator dashboard (apps/operator-dashboard, Vite dev server): lets /operator/home work when the portal runs
+                // locally. There is no link to it in the site; people open the direct URL. In SIT the gateway serves it from the same host.
+                context: ["/operator/home"],
+                target: process.env.OPERATOR_DASHBOARD_URL || "http://localhost:4100/",
+                changeOrigin: true,
+              },
+              {
                 context: ["/api/token"],
                 target: process.env.ACCESS_TOKEN_MS || "http://localhost:1411/",
                 changeOrigin: true,
